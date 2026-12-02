@@ -8,7 +8,7 @@
 不做：DRM（Widevine/PlayReady）绕过、付费墙绕过、登录态盗用。
 """
 
-__version__ = "0.3.1"
+__version__ = "0.3.2"
 
 
 def _safe_streams() -> None:

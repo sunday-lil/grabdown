@@ -65,6 +65,25 @@ Some_Video_Title_1080.mp4 ███████████████░░░
 完成: ./Some_Video_Title_1080.mp4  (205.61 MB)
 ```
 
+### 2.0.1 下载需要鉴权的直链（以百度网盘 dlink 为例）
+
+有些直链不带 Cookie / UA 会直接 403，用 `--ua` `--cookie` `--referer` 补齐即可：
+
+```bash
+python -m grabdown dl "https://d.pcs.baidu.com/file/xxx?fid=..." \
+  --ua "netdisk;15.0.0;jack;Windows 11;netdisk" \
+  --cookie "BDUSS=...; STOKEN=...; BDCLND=..." \
+  -t 4 -o ./downloads
+```
+
+实测注意：
+
+| 项 | 说明 |
+|---|---|
+| 并发 | 百度非会员 **4 连接上限**，`-t 5` 及以上所有分段失败 |
+| 速度 | 账号级限速（约 80–170 KB/s），多线程只能小幅叠加 |
+| `-o` | 传目录时落成「目录/服务端文件名」；目录必须存在 |
+
 ### 2.0 启动脚本
 
 | 脚本 | 行为 |
@@ -320,3 +339,4 @@ register(MySite())
 - 只实现了 AES-128，SAMPLE-AES / fMP4 CENC 不碰；
 - `probe` 依赖服务器给 `Content-Length`；给不出时自动退单流；
 - Windows 上拼接是"分片文件 → 合并"，峰值磁盘占用约为文件大小 ×2。
+- `-o` 指向已存在的目录时会自动拼上服务端文件名；指向不存在的目录不会自动创建。
