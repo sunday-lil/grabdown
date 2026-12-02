@@ -125,10 +125,18 @@ def cmd_get(args) -> int:
     return 0
 
 
+def _dest_path(out: str | None, filename: str | None) -> Path:
+    """把 -o 归一成最终文件路径：目录则拼上服务端文件名，否则原样使用。"""
+    dest = Path(out) if out else Path(filename or "download.bin")
+    if dest.is_dir():
+        dest = dest / (filename or "download.bin")
+    return dest
+
+
 def cmd_dl(args) -> int:
     s = _session(args)
     p = s.probe(args.url)
-    dest = Path(args.out) if args.out else Path(p.filename)
+    dest = _dest_path(args.out, p.filename)
     print(f"{'分段' if p.accept_ranges and p.size else '单流'}下载 → {dest}")
     out = download(s, args.url, dest, threads=args.threads, resume=not args.no_resume,
                    show_progress=not args.quiet)

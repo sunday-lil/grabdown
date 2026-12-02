@@ -516,3 +516,51 @@ class TestPlatforms(unittest.TestCase):
             self.assertEqual(info.pick("480").height, 720)   # 就近向下 → 没有 480 时给 720? 见下
         finally:
             ytb.probe = old
+
+class TestDestPath(unittest.TestCase):
+    """-o 指向目录时必须落成「目录/文件名」，否则合并阶段会去替换目录而报 WinError 5。"""
+
+    def test_dir_becomes_dir_slash_filename(self):
+        import tempfile
+        from grabdown.cli import _dest_path
+        with tempfile.TemporaryDirectory() as d:
+            got = _dest_path(d, "a.rar")
+            self.assertEqual(str(got), str(Path(d) / "a.rar"))
+
+    def test_explicit_file_path_untouched(self):
+        from grabdown.cli import _dest_path
+        got = _dest_path("out/x.rar", "ignored.bin")
+        self.assertEqual(str(got), str(Path("out/x.rar")))
+
+    def test_none_out_uses_server_filename(self):
+        from grabdown.cli import _dest_path
+        self.assertEqual(str(_dest_path(None, "b.mp4")), "b.mp4")
+
+class TestQuietMode(unittest.TestCase):
+    """--quiet 只关进度条，不能影响下载本身（回归用）。"""
+
+    def test_cli_dl_quiet_still_downloads(self):
+        import argparse
+        import contextlib
+        import io
+        from grabdown import cli as gcli
+
+        data = os.urandom(256 * 1024)
+        httpd, base = serve.serve({"/q.bin": (data, "application/octet-stream", True)})
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                out = Path(d) / "q.bin"
+                args = argparse.Namespace(
+                    url=base + "/q.bin", out=str(out), threads=4, no_resume=False,
+                    quiet=True, ua=None, referer=None, cookie=None, proxy=None,
+                    timeout=10.0, retries=1,
+                )
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc = gcli.cmd_dl(args)
+                self.assertEqual(rc, 0)
+                self.assertTrue(out.exists(), "quiet 模式下文件没有落盘")
+                self.assertEqual(out.stat().st_size, len(data))
+                self.assertEqual(out.read_bytes(), data)
+        finally:
+            serve.stop(httpd)
+
